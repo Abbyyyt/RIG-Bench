@@ -1,0 +1,27 @@
+{
+  "sample_id": "0436",
+  "input": {
+    "images": [
+      {
+        "path": "images/0436/input_0.png",
+        "order": 0
+      }
+    ],
+    "text": "Generate the transformed object after applying the demonstrated attribute change.",
+    "examples": [
+      {
+        "input_images": [
+          "images/0436/demo_0_input_0.png"
+        ],
+        "output_images": [
+          "images/0436/demo_0_output_0.png"
+        ]
+      }
+    ]
+  },
+  "output": {
+    "target_image": "images/0436/target.png"
+  },
+  "main_family": "Transformation-based",
+  "subtask": "attribute_analogy"
+}

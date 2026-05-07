@@ -1,0 +1,38 @@
+{
+  "sample_id": "0217",
+  "input": {
+    "images": [
+      {
+        "path": "images/0217/input_0.jpg",
+        "order": 0
+      },
+      {
+        "path": "images/0217/input_1.jpg",
+        "order": 1
+      },
+      {
+        "path": "images/0217/input_2.jpg",
+        "order": 2
+      },
+      {
+        "path": "images/0217/input_3.jpg",
+        "order": 3
+      },
+      {
+        "path": "images/0217/input_4.jpg",
+        "order": 4
+      },
+      {
+        "path": "images/0217/input_5.jpg",
+        "order": 5
+      }
+    ],
+    "text": "Generate a new image that follows the same abstract visual concept.",
+    "examples": []
+  },
+  "output": {
+    "target_image": "images/0217/target.jpg"
+  },
+  "main_family": "Concept-based",
+  "subtask": "abstract_concept"
+}

@@ -1,0 +1,343 @@
+# =============================================================================
+# rubrics.yaml — LLM-as-judge evaluation rubrics
+# RIG-Bench (NeurIPS 2026 D&B submission, anonymous)
+#
+# Aligned with the 11-subtask taxonomy of the 2,000-item curated subset:
+#   Concept-based:        abstract_concept, interaction_concept
+#   Transformation-based: geometric_analogy, attribute_analogy, rule_transfer
+#   Pattern & Structure:  matrix_reasoning, visual_spatial_reasoning
+#   Scenario-based:       scientific_process, scene_temporal_inference,
+#                         cross_domain_analogy, style_preference
+#
+# Three dimensions (universal):
+#   - visual_quality        weight 0.15
+#   - structural_alignment  weight 0.20
+#   - reasoning_correctness weight 0.65   (per-subtask override)
+#
+# Score scale: 0–5 integer.  Composite = 0.15·VQ + 0.20·SA + 0.65·RC.
+# Judge called n_runs=5 times at temperature 0.9; scores averaged with std
+# recorded for reliability analysis.
+# =============================================================================
+
+settings:
+  scale_max: 5
+  default_n_runs: 5
+  default_temperature: 0.9
+  dimension_weights:
+    visual_quality: 0.15
+    structural_alignment: 0.20
+    reasoning_correctness: 0.65
+
+# ── Universal dimension definitions ──────────────────────────────────────────
+
+dimensions:
+  visual_quality:
+    name: "Visual Quality"
+    description: >
+      Assess the basic visual quality of the generated image independently of
+      correctness: sharpness, coherence of objects/regions, absence of severe
+      rendering artifacts.
+    anchors:
+      0: "Completely blank, solid-colour, or totally incoherent output."
+      1: "Severe artefacts, heavy blur, or large corrupted regions."
+      2: "Noticeable quality problems but main shapes recognisable."
+      3: "Acceptable quality; minor artefacts; content clear."
+      4: "Good quality; clean and sharp."
+      5: "Excellent; crisp, detailed, indistinguishable from a clean reference."
+
+  structural_alignment:
+    name: "Structural Alignment"
+    description: >
+      Assess how well the output matches the expected format and layout:
+      correct number of panels/cells/objects, correct spatial arrangement,
+      correct colour palette where prescribed, no extraneous or missing elements.
+    anchors:
+      0: "Completely wrong format; content irrelevant to expected layout."
+      1: "Major structural mismatch; key elements missing or severely misplaced."
+      2: "Partial match; significant layout or count errors remain."
+      3: "Mostly correct structure with minor deviations."
+      4: "Correct structure with negligible deviations."
+      5: "Perfect structural match."
+
+# ── Per-subtask rubrics ──────────────────────────────────────────────────────
+
+subtasks:
+
+  # ── CONCEPT-BASED ────────────────────────────────────────────────────────
+
+  interaction_concept:
+    family: Concept-based
+    source: Bongard-HOI
+    task_description: >
+      The model is presented with a set of context images that all share the
+      same human–object interaction, activity, or relationship concept
+      (e.g. "riding a bicycle", "pouring from a jug").  The task is to infer
+      the shared concept and generate a NEW image that belongs to the same
+      category as the provided context images.
+    rc_description: >
+      Does the generated image correctly depict the target human–object
+      interaction concept?  The correct interaction must be visually present
+      (correct action type + correct object category), and the image should be
+      a plausible new instance of the same category as the context images.
+    rc_anchors:
+      0: "No recognisable interaction, or the image is unrelated to the shared concept."
+      1: "Interaction present but action type or object category clearly wrong."
+      2: "Either the action OR the object is right, but the other is wrong."
+      3: "Correct interaction broadly; fine-grained details imprecise."
+      4: "Correct interaction with most details matching the shared concept."
+      5: "Interaction precisely and unambiguously depicted; a clear same-category instance."
+    judge_notes: >
+      The context images should be treated as same-category examples, not as a
+      positive/negative split.  Focus on whether the CONCEPT is correct, not on
+      photorealism.
+
+  abstract_concept:
+    family: Concept-based
+    source: Bongard-RWR+
+    task_description: >
+      The model is presented with a set of real-world context images that all
+      share an underlying abstract visual concept or relational pattern defined
+      by structural, semantic, or relational properties (e.g. "contains a
+      closed shape", "bilateral symmetry", "objects arranged in a similar
+      relation").  The task is to infer the shared concept and generate a NEW
+      image that belongs to the same category as the provided examples.
+    rc_description: >
+      Does the generated image correctly instantiate the abstract visual
+      concept?  The defining structural or relational property must be present
+      and unambiguous.
+    rc_anchors:
+      0: "Abstract property absent; output is unrelated to the shared concept."
+      1: "Wrong abstract property; a different feature is depicted."
+      2: "Ambiguous; the shared property may be weakly present but is unclear."
+      3: "Property present but weakly or imprecisely realised."
+      4: "Property clearly present and consistent with the context examples."
+      5: "Property perfectly realised; clearly a same-category instance."
+    judge_notes: >
+      The context images should be treated as same-category examples, not as a
+      positive/negative split.  Pay attention to the defining abstract property,
+      not photorealism.
+
+  # ── TRANSFORMATION-BASED ────────────────────────────────────────────────
+
+  geometric_analogy:
+    family: Transformation-based
+    source: KiVA (rotation + reflection + resize)
+    task_description: >
+      The model is given N demonstration pairs (A → B) where B is A subjected
+      to a fixed rigid or scale transformation (rotation by a fixed angle,
+      reflection across a fixed axis, or scaling by a fixed factor).  The task
+      is to generate B', applying the SAME transformation to the query A'.
+    rc_description: >
+      Is the geometric transformation in B' (rotation angle / reflection axis /
+      scale factor) the same as the one demonstrated in the pairs?  Is the
+      object identity (shape, colour, texture) preserved from A' to B'?
+    rc_anchors:
+      0: "No transformation applied, or completely wrong transformation type."
+      1: "Right transformation type but parameters far off (e.g. wrong axis)."
+      2: "Right transformation type and direction but parameters noticeably off."
+      3: "Transformation parameters approximately correct (≈ within tolerance)."
+      4: "Transformation precisely applied; object identity preserved; minor drift only."
+      5: "Transformation exactly correct; identity and background perfectly preserved."
+    judge_notes: >
+      First identify which of the three transformations the pairs demonstrate,
+      then verify both the transformation type and its parameter (angle / axis /
+      scale factor) on the generated B'.  Distinguish reflection from rotation
+      via chirality.
+
+  attribute_analogy:
+    family: Transformation-based
+    source: KiVA (counting + colour)
+    task_description: >
+      The model is given N demonstration pairs (A → B) where B differs from A
+      in a single attribute under a fixed rule: object count is changed by a
+      fixed arithmetic rule (e.g. +1, +2, ×2), or colour regions are mapped by
+      a fixed colour rule.  The task is to generate B' applying the same rule
+      to the query A'.
+    rc_description: >
+      Does B' correctly apply the count or colour transformation rule to A'?
+      Are non-target attributes (object identity, layout) preserved?
+    rc_anchors:
+      0: "No transformation applied, or completely wrong rule."
+      1: "Correct rule type but result far off (count off by >2, wrong hue family)."
+      2: "Result approximately right (count off by 1–2, or some colours wrong)."
+      3: "Correct count or correct colour mapping with one minor error."
+      4: "Count or colour rule applied correctly; minor variations acceptable."
+      5: "Rule applied perfectly; objects and layout consistent with A'."
+    judge_notes: >
+      Identify whether the demonstrated rule is counting or colour mapping,
+      then verify the result on B'.  Count visible objects; check each colour
+      region individually.
+
+  rule_transfer:
+    family: Transformation-based
+    source: ARC
+    task_description: >
+      The model is given multiple input→output pixel-grid pairs that demonstrate
+      a deterministic transformation rule (e.g. "fill enclosed regions",
+      "replace each colour with its complement").  The task is to apply the
+      inferred rule to a test input grid and generate the correct output grid.
+    rc_description: >
+      Does the generated output grid correctly apply the inferred transformation
+      rule?  Assess per-cell accuracy against the ground-truth output grid.
+    rc_anchors:
+      0: "Output identical to input (no transformation) or completely random."
+      1: "Less than 25% of non-trivial cells correct."
+      2: "25–50% of non-trivial cells correct; rule partially applied."
+      3: "50–75% of cells correct; main rule right but edge cases wrong."
+      4: "75–95% of cells correct; rule correctly identified, minor errors."
+      5: "All cells correct; rule perfectly applied."
+    judge_notes: >
+      'Non-trivial' cells are those that differ between input and output in the
+      ground truth.  If grid dimensions are wrong, cap RC at 1.
+
+  # ── PATTERN & STRUCTURE ─────────────────────────────────────────────────
+
+  matrix_reasoning:
+    family: Pattern & Structure
+    source: MaRs-VQA
+    task_description: >
+      The model is given a 3×3 visual matrix with the bottom-right cell missing.
+      Rows and columns follow consistent visual rules.  The task is to generate
+      an image for the missing cell that satisfies all applicable row and column
+      rules.
+    rc_description: >
+      Does the generated cell satisfy each active rule dimension (shape, colour,
+      count, size, texture) of the matrix?
+    rc_anchors:
+      0: "Cell random or duplicates an existing cell; no rule satisfied."
+      1: "Only one of N active rule dimensions satisfied."
+      2: "Approximately half of the active rule dimensions satisfied."
+      3: "Most rule dimensions satisfied; one wrong or ambiguous."
+      4: "All rule dimensions satisfied; minor visual imprecision."
+      5: "Every rule dimension perfectly satisfied; cell matches the matrix."
+    judge_notes: >
+      Identify how many rule dimensions are active by inspecting the eight
+      provided cells, then evaluate each dimension on the generated cell.
+
+  visual_spatial_reasoning:
+    family: Pattern & Structure
+    source: BabyVision
+    task_description: >
+      The model is given a children's worksheet-style visual reasoning task.
+      Variants include: PATH TRACING (draw a path connecting specified points),
+      ODD-ONE-OUT (highlight the figure that does not belong),
+      SHAPE/PATTERN MATCHING (indicate or complete the matching figure),
+      COUNTING (produce an image showing a target count),
+      3D SPATIAL REASONING (count cubes, match 3D to top view, etc.).
+    rc_description: >
+      Has the visual-spatial task been completed correctly?  Evaluate against
+      the specific variant (see judge_notes).
+    rc_anchors:
+      0: "Task not attempted or entirely incorrect."
+      1: "Attempted; ≤ 1 of multiple required elements correct."
+      2: "Roughly half of required elements correct."
+      3: "Primary spatial insight correct; 1–2 secondary elements wrong."
+      4: "Correct with minor imprecision."
+      5: "Task perfectly completed."
+    judge_notes: >
+      Identify the variant from the prompt and apply the relevant criterion:
+      PATH — does the path connect the right points without forbidden crossings?
+      ODD-ONE-OUT — is the right figure clearly identified?
+      MATCHING / PATTERN — does the completed element follow the rule?
+      COUNTING — does the generated image contain the correct count?
+      3D — are the 3D spatial relationships correctly read or rendered?
+
+  # ── SCENARIO-BASED ──────────────────────────────────────────────────────
+
+  scientific_process:
+    family: Scenario-based
+    source: EMMA (chemistry)
+    task_description: >
+      The model is given a chemistry question accompanied by diagrams or
+      equations.  The task is to generate an image depicting the correct
+      answer — typically a molecular structure, chemical product, intermediate,
+      or process diagram.
+    rc_description: >
+      Is the generated image scientifically correct?  For molecules: correct
+      atom types, bond connectivity, and bond order.  For diagrams: correct
+      sequence and reagents.
+    rc_anchors:
+      0: "Wrong substance class entirely (e.g. inorganic when organic expected)."
+      1: "Right class but fundamental errors (atom types or connectivity wrong)."
+      2: "Skeleton partially right; 1–2 major errors."
+      3: "Mostly correct structure; 1–2 minor errors in bonds or stereochemistry."
+      4: "Correct with at most one minor omission."
+      5: "Fully correct and complete diagram."
+    judge_notes: >
+      Compare against the ground-truth image and the question context.  Do not
+      penalise for equivalent representations of the same structure.
+
+  scene_temporal_inference:
+    family: Scenario-based
+    source: MMR-Life (CTR + DSP + BMI)
+    task_description: >
+      The model is given a sequence of real-world images depicting a process,
+      activity, or distribution change over time.  Variants:
+      CHRONOLOGY (order shuffled images by time);
+      NEXT-STATE PREDICTION (predict the immediate next moment in a dynamic scene);
+      SPATIAL-TEMPORAL PROJECTION (predict the next time slice of a spatial
+      distribution, e.g. species range over years).
+      The task is to generate a single image expressing the correct temporal
+      answer.
+    rc_description: >
+      Does the generated image correctly express the temporal answer?
+      For ordering, does it depict the correct chronological arrangement?
+      For prediction, does it depict a plausible and correct next state?
+    rc_anchors:
+      0: "Generated image bears no relation to the temporal task."
+      1: "Right modality but the temporal answer is clearly wrong."
+      2: "Partial correspondence; some temporal elements right, others wrong."
+      3: "Correct temporal answer in broad terms; secondary details wrong."
+      4: "Correct temporal answer with most details accurate."
+      5: "Correct temporal answer with details closely matching the ground truth."
+    judge_notes: >
+      Identify the variant from the prompt context.  For chronology, check
+      whether the depicted ordering matches the correct sequence.  For next-state
+      prediction, judge plausibility AND correctness against the ground truth.
+
+  cross_domain_analogy:
+    family: Scenario-based
+    source: MMR-Life (ARI + SFI + PDI)
+    task_description: >
+      The model is given a set of real-world images that share an underlying
+      relational rule (analogy across pairs, sequence pattern continuation, or
+      categorical attribute such as a shared disease symptom).  The task is to
+      generate the image that satisfies the same relational rule.
+    rc_description: >
+      Does the generated image satisfy the relational rule that connects the
+      provided images?  Does it depict the correct analogous entity, the
+      correct sequence continuation, or the correct categorical match?
+    rc_anchors:
+      0: "Generated image does not relate to the rule."
+      1: "Correct general category but wrong specific instance."
+      2: "Partial correspondence; some relational elements correct."
+      3: "Correct entity broadly; minor identifying details wrong."
+      4: "Correct entity with most identifying details accurate."
+      5: "Correct entity precisely depicted; matches ground truth closely."
+    judge_notes: >
+      Identify the relational rule (analogy / sequence / categorical attribute)
+      from the provided context, then check whether the generated image
+      satisfies that rule.
+
+  style_preference:
+    family: Scenario-based
+    source: MMR-Life (ASI + PSI)
+    task_description: >
+      The model is given several images that share a consistent style or
+      aesthetic preference (artist style, design language, fashion preference).
+      The task is to generate a new image that fits the same style profile.
+    rc_description: >
+      Does the generated image faithfully reflect the shared style or
+      preference?  Style elements include colour palette, composition,
+      technique, design language, and subject matter.
+    rc_anchors:
+      0: "Style entirely unrelated; fits a clearly different aesthetic."
+      1: "Some superficial similarity but core style elements wrong."
+      2: "Roughly the right aesthetic family but several mismatches."
+      3: "Correct style broadly; one or two key elements off."
+      4: "Style well captured; minor aesthetic deviations."
+      5: "Style perfectly captured; image is a natural addition to the set."
+    judge_notes: >
+      Compare the generated image against the provided style examples on
+      multiple dimensions: palette, composition, technique, subject matter.
+      Photorealism is not the target — stylistic fidelity is.

@@ -1,0 +1,38 @@
+{
+  "sample_id": "0001",
+  "input": {
+    "images": [
+      {
+        "path": "images/0001/input_0.jpg",
+        "order": 0
+      },
+      {
+        "path": "images/0001/input_1.jpg",
+        "order": 1
+      },
+      {
+        "path": "images/0001/input_2.jpg",
+        "order": 2
+      },
+      {
+        "path": "images/0001/input_3.jpg",
+        "order": 3
+      },
+      {
+        "path": "images/0001/input_4.jpg",
+        "order": 4
+      },
+      {
+        "path": "images/0001/input_5.jpg",
+        "order": 5
+      }
+    ],
+    "text": "Generate a new scene that preserves the shared human-object interaction concept.",
+    "examples": []
+  },
+  "output": {
+    "target_image": "images/0001/target.jpg"
+  },
+  "main_family": "Concept-based",
+  "subtask": "interaction_concept"
+}

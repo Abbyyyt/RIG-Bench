@@ -1,0 +1,27 @@
+{
+  "sample_id": "0369",
+  "input": {
+    "images": [
+      {
+        "path": "images/0369/input_0.png",
+        "order": 0
+      }
+    ],
+    "text": "Generate the query result after applying the demonstrated geometric transformation.",
+    "examples": [
+      {
+        "input_images": [
+          "images/0369/demo_0_input_0.png"
+        ],
+        "output_images": [
+          "images/0369/demo_0_output_0.png"
+        ]
+      }
+    ]
+  },
+  "output": {
+    "target_image": "images/0369/target.png"
+  },
+  "main_family": "Transformation-based",
+  "subtask": "geometric_analogy"
+}

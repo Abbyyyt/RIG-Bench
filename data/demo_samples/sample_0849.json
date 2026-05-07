@@ -1,0 +1,43 @@
+{
+  "sample_id": "0849",
+  "input": {
+    "images": [
+      {
+        "path": "images/0849/input_0.png",
+        "order": 0
+      }
+    ],
+    "text": "Generate the output grid by transferring the inferred visual rule.",
+    "examples": [
+      {
+        "input_images": [
+          "images/0849/demo_0_input_0.png"
+        ],
+        "output_images": [
+          "images/0849/demo_0_output_0.png"
+        ]
+      },
+      {
+        "input_images": [
+          "images/0849/demo_1_input_0.png"
+        ],
+        "output_images": [
+          "images/0849/demo_1_output_0.png"
+        ]
+      },
+      {
+        "input_images": [
+          "images/0849/demo_2_input_0.png"
+        ],
+        "output_images": [
+          "images/0849/demo_2_output_0.png"
+        ]
+      }
+    ]
+  },
+  "output": {
+    "target_image": "images/0849/target.png"
+  },
+  "main_family": "Transformation-based",
+  "subtask": "rule_transfer"
+}
