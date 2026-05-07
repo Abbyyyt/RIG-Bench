@@ -22,7 +22,7 @@ image. We score generations with both classical similarity metrics
 │   └── run_model.py            universal generation runner
 ├── evaluation/
 │   ├── compute_metrics.py      FID + DINOv2 + CLIP-I + LPIPS
-│   ├── llm_judge.py            rubric-based Gemini / OpenAI judge
+│   ├── llm_judge.py            rubric-based LLM judge
 │   ├── summarize.py            rebuild summary from partial judge run
 │   └── rubrics.yaml            per-subtask rubric definitions
 └── scripts/
