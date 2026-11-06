@@ -5,7 +5,16 @@ Loads samples.jsonl, calls a pluggable model adapter to generate one image
 per sample, and saves images + per-sample metadata for downstream evaluation.
 
 The adapter is selected by --model NAME, which dynamically imports
-`<NAME>/infer.py` from the same directory as this script.
+`<NAME>/infer.py` from the same directory as this script. Adapters for every
+model evaluated in the paper ship in this directory (see inference/README.md).
+
+Prompts
+-------
+The text given to the model is the paper's evaluation prompt, not the short
+`input.text` of samples.jsonl: a per-task prompt template
+(inference/prompts/templates.json, keyed by prompt_id) followed by the
+sample's original task description (inference/prompts/sample_prompts.jsonl).
+These are exactly the prompts used for every generation run in the paper.
 
 To add a model, create `inference/<NAME>/infer.py` exposing:
 
@@ -19,11 +28,16 @@ To add a model, create `inference/<NAME>/infer.py` exposing:
     def generate(state, inputs: dict, sample_id: str = "", **kwargs)
             -> tuple[PIL.Image, dict]:
         `inputs` contains:
-            "prompt"   : str   — instruction text (convenient direct access)
-            "contents" : list  — ordered mix of str and PIL.Image, ready to
-                                 pass to the model API:
-                                   [intro_text?, *example_images?, separator?,
-                                    *test_images, instruction_str]
+            "prompt"      : str        — the task's prompt template
+            "sample_text" : str | None — the sample's task description
+            "test_images" : list[PIL.Image] — input.images, in order
+            "examples"    : list[{"input_images": [...], "output_images": [...]}]
+            "contents"    : list — the same information as one ordered mix of
+                                   str and PIL.Image, ready for interleaved
+                                   multimodal APIs:
+                                     [intro_text?, *example_blocks?, separator?,
+                                      *test_images, prompt,
+                                      "Task description:\\n<sample_text>"?]
         Return (generated_image, extra_metadata_dict).
 
 Usage
@@ -38,6 +52,8 @@ Usage
     # Resume after interruption:
     python inference/run_model.py --model <name> --run-name my_run \\
         --skip-existing
+
+    # Exact paper settings per model: see inference/README.md.
 
 Output layout
 -------------
@@ -62,6 +78,7 @@ from typing import Any, Optional
 
 _INFERENCE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = _INFERENCE_DIR.parent
+PROMPTS_DIR = _INFERENCE_DIR / "prompts"
 if str(_INFERENCE_DIR) not in sys.path:
     sys.path.insert(0, str(_INFERENCE_DIR))
 
@@ -86,26 +103,44 @@ def resolve_image(data_root: Path, path_str: str) -> Optional[Path]:
     return p if p.exists() else None
 
 
-def build_bench_inputs(sample: dict, data_root: Path) -> dict:
+def load_prompts(prompts_dir: Path = PROMPTS_DIR) -> dict[str, dict]:
+    """Return {sample_id: {"prompt_id", "prompt", "sample_text"}}.
+
+    `prompt` is the per-task template used in the paper; `sample_text` is the
+    sample's original task description (None when the source has none).
+    """
+    templates = json.loads((prompts_dir / "templates.json").read_text(encoding="utf-8"))
+    table: dict[str, dict] = {}
+    with (prompts_dir / "sample_prompts.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            table[row["sample_id"]] = {
+                "prompt_id":   row["prompt_id"],
+                "prompt":      templates[row["prompt_id"]],
+                "sample_text": row.get("sample_text"),
+            }
+    return table
+
+
+def build_bench_inputs(sample: dict, data_root: Path, prompt_entry: dict) -> dict:
     """Build the inputs dict passed to every model adapter.
 
-    Mirrors the content order used in the reference Gemini implementation:
+    The structured fields (prompt / sample_text / test_images / examples) are
+    what the paper's open-model adapters consume. `contents` carries the same
+    information in the order of the paper's Gemini runs:
       1. (if examples) intro text + per-example images with separators
       2. separator marking end of examples / start of test input
       3. test input images
-      4. instruction text (from input.text)
-
-    Returned dict:
-        {
-          "prompt":   str,              # instruction text (convenient direct access)
-          "contents": list,            # ordered mix of str and PIL.Image —
-                                       # adapters iterate this to build their
-                                       # model-specific API call
-        }
+      4. prompt template
+      5. "Task description:\\n<sample_text>" (if the sample has one)
+    Image files that are missing on disk are skipped.
     """
     from PIL import Image as PILImage
 
-    instruction = ((sample.get("input") or {}).get("text") or "").strip()
+    prompt = prompt_entry["prompt"]
+    sample_text = prompt_entry.get("sample_text") or None
 
     def _load(rel: str) -> Optional[PILImage.Image]:
         p = resolve_image(data_root, rel)
@@ -116,9 +151,22 @@ def build_bench_inputs(sample: dict, data_root: Path) -> dict:
         except Exception:
             return None
 
-    contents: list = []
+    test_images = []
+    for img_meta in (sample.get("input") or {}).get("images") or []:
+        img = _load(img_meta.get("path", ""))
+        if img is not None:
+            test_images.append(img)
 
-    examples = (sample.get("input") or {}).get("examples") or []
+    examples = []
+    for ex in (sample.get("input") or {}).get("examples") or []:
+        in_imgs  = [_load(rel) for rel in (ex.get("input_images") or [])]
+        out_imgs = [_load(rel) for rel in (ex.get("output_images") or [])]
+        examples.append({
+            "input_images":  [i for i in in_imgs if i is not None],
+            "output_images": [i for i in out_imgs if i is not None],
+        })
+
+    contents: list = []
     if examples:
         contents.append(
             f"Below are {len(examples)} demonstration input-output pair(s) "
@@ -126,30 +174,24 @@ def build_bench_inputs(sample: dict, data_root: Path) -> dict:
         )
         for ei, ex in enumerate(examples, start=1):
             contents.append(f"--- Example {ei} input ---")
-            for rel in ex.get("input_images") or []:
-                img = _load(rel)
-                if img is not None:
-                    contents.append(img)
+            contents.extend(ex["input_images"])
             contents.append(f"--- Example {ei} output ---")
-            for rel in ex.get("output_images") or []:
-                img = _load(rel)
-                if img is not None:
-                    contents.append(img)
+            contents.extend(ex["output_images"])
         contents.append(
             "=== End of examples. The following is the TEST INPUT. "
             "Apply the same rule and generate the corresponding output image. ==="
         )
-
-    for img_meta in (sample.get("input") or {}).get("images") or []:
-        img = _load(img_meta.get("path", ""))
-        if img is not None:
-            contents.append(img)
-
-    contents.append(instruction)
+    contents.extend(test_images)
+    contents.append(prompt)
+    if sample_text:
+        contents.append(f"Task description:\n{sample_text}")
 
     return {
-        "prompt":   instruction,
-        "contents": contents,
+        "prompt":      prompt,
+        "sample_text": sample_text,
+        "test_images": test_images,
+        "examples":    examples,
+        "contents":    contents,
     }
 
 
@@ -176,6 +218,7 @@ def run_one(
     state: Any,
     generator_module,
     extra_kwargs: dict,
+    prompt_entry: dict,
 ) -> dict:
     sid = sample["sample_id"]
     fname = safe_filename(sid) + ".png"
@@ -191,7 +234,9 @@ def run_one(
         "sample_id":       sid,
         "main_family":     sample.get("main_family"),
         "subtask":         sample.get("subtask"),
-        "prompt":          ((sample.get("input") or {}).get("text") or "").strip(),
+        "prompt_id":       prompt_entry["prompt_id"],
+        "prompt":          prompt_entry["prompt"],
+        "sample_text":     prompt_entry.get("sample_text") or None,
         "n_test_images":   n_test_images,
         "n_examples":      n_examples,
         "image_path":      f"images/{fname}",
@@ -207,7 +252,7 @@ def run_one(
     }
 
     try:
-        inputs = build_bench_inputs(sample, data_root)
+        inputs = build_bench_inputs(sample, data_root, prompt_entry)
     except Exception as e:
         record["status"] = "error"
         record["error"] = f"input build failed: {e!r}"
@@ -221,9 +266,10 @@ def run_one(
         record["error"] = "empty prompt"
         return record
 
-    from PIL import Image as _PILImage
-    record["n_total_input_images"] = sum(
-        1 for item in inputs["contents"] if isinstance(item, _PILImage.Image)
+    record["n_total_input_images"] = (
+        len(inputs["test_images"])
+        + sum(len(ex["input_images"]) + len(ex["output_images"])
+              for ex in inputs["examples"])
     )
 
     t0 = time.time()
@@ -289,6 +335,9 @@ def main():
                     help="Process at most N samples (useful for smoke tests)")
     ap.add_argument("--filter-subtask", type=str, default=None)
     ap.add_argument("--filter-main-family", type=str, default=None)
+    ap.add_argument("--exclude-main-family", type=str, default=None,
+                    help="Drop one task family (the paper's video models "
+                         "skip 'Concept-based', see inference/README.md)")
     ap.add_argument("--shard-id", type=int, default=0)
     ap.add_argument("--num-shards", type=int, default=1,
                     help="Split dataset into N shards (for SLURM array jobs)")
@@ -310,12 +359,23 @@ def main():
     if args.filter_subtask:
         samples = [s for s in samples if s.get("subtask") == args.filter_subtask]
         print(f"  filter subtask={args.filter_subtask!r}: {len(samples)}")
+    if args.exclude_main_family:
+        samples = [s for s in samples if s.get("main_family") != args.exclude_main_family]
+        print(f"  exclude main_family={args.exclude_main_family!r}: {len(samples)}")
     if args.num_shards > 1:
         samples = samples[args.shard_id :: args.num_shards]
         print(f"  shard {args.shard_id}/{args.num_shards}: {len(samples)}")
     if args.limit:
         samples = samples[: args.limit]
         print(f"  limit {args.limit}: {len(samples)}")
+
+    prompts = load_prompts()
+    missing = [s["sample_id"] for s in samples if s["sample_id"] not in prompts]
+    if missing:
+        raise SystemExit(
+            f"{len(missing)} sample(s) have no entry in {PROMPTS_DIR}/sample_prompts.jsonl "
+            f"(first: {missing[:3]})"
+        )
 
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     run_name = args.run_name or f"{args.model}_{ts}"
@@ -332,8 +392,10 @@ def main():
     (run_dir / "run_config.json").write_text(json.dumps({
         "run_name":          run_name,
         "model":             args.model,
+        "data_root":         str(args.data_root),
         "num_samples":       len(samples),
         "filter_main_family": args.filter_main_family,
+        "exclude_main_family": args.exclude_main_family,
         "filter_subtask":    args.filter_subtask,
         "shard_id":          args.shard_id,
         "num_shards":        args.num_shards,
@@ -370,6 +432,7 @@ def main():
                 state=state,
                 generator_module=gen,
                 extra_kwargs=extra_kwargs,
+                prompt_entry=prompts[sample["sample_id"]],
             )
             mf.write(json.dumps(rec, ensure_ascii=False) + "\n")
             mf.flush()

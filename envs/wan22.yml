@@ -1,0 +1,53 @@
+# Wan2.2-I2V + VBVR-Wan2.2 shared conda env (Python 3.10).
+#
+# We use the **diffusers-format** checkpoints — `Wan-AI/Wan2.2-I2V-A14B-Diffusers`
+# and `Video-Reason/VBVR-Wan2.2` — and the diffusers `WanImageToVideoPipeline`,
+# NOT the native Wan2.2 repo. Therefore env requires only diffusers main and
+# its standard deps; we do NOT need the third_party/Wan2.2/wan custom package
+# or its specialized pins (easydict / ftfy / dashscope / etc).
+#
+# After this env is created, finish the install manually:
+#
+#   conda env create -f envs/wan22.yml
+#   conda activate wan22
+#   pip install \
+#     "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/\
+# flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp310-cp310-linux_x86_64.whl" \
+#     --no-build-isolation
+#
+# Then download both model weights:
+#   hf download Wan-AI/Wan2.2-I2V-A14B-Diffusers
+#   hf download Video-Reason/VBVR-Wan2.2
+#
+# GPU: 2x H100 80GB (the adapter shards the two 14B experts with device_map="balanced").
+
+name: wan22
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      # cu124 wheels (matches nvcc 12.4 + flash_attn torch2.6 wheel).
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - torch==2.6.0
+      - torchvision==0.21.0
+      - torchaudio==2.6.0
+      # Repo-pinned upper bound on transformers (4.49–4.51.3).
+      - transformers==4.51.3
+      - tokenizers>=0.20.3
+      - diffusers>=0.31.0
+      - accelerate>=1.1.1
+      - safetensors
+      - "numpy<2"
+      - opencv-python>=4.9.0.80
+      - imageio[ffmpeg]
+      - imageio-ffmpeg
+      - easydict
+      - ftfy
+      - tqdm
+      - pillow
+      # NOTE: flash_attn — install AFTER env exists with prebuilt wheel
+      # (see header for command).

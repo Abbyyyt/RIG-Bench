@@ -19,14 +19,21 @@ image. We score generations with both classical similarity metrics
 │   ├── demo_samples/           6 example records covering 6 of the 11 subtasks
 │   └── DATA_FORMAT.md          dataset schema documentation
 ├── inference/
-│   └── run_model.py            universal generation runner
+│   ├── run_model.py            universal generation runner
+│   ├── README.md               models, setup, exact paper settings
+│   ├── prompts/                the paper's evaluation prompts (templates + per-sample map)
+│   ├── configs/                --extra-kwargs of the published runs
+│   └── <adapter>/infer.py      bagel, emu3_5_image_vllm, flux2_dev, qwen_image,
+│                               wan22_i2v, vbvr_wan22, gpt_image_1, gemini_image, dummy
+├── envs/                       conda envs for the open models
 ├── evaluation/
 │   ├── compute_metrics.py      FID + DINOv2 + CLIP-I + LPIPS
 │   ├── llm_judge.py            rubric-based LLM judge
 │   ├── summarize.py            rebuild summary from partial judge run
 │   └── rubrics.yaml            per-subtask rubric definitions
 └── scripts/
-    └── run_demo.sh             end-to-end demo (no GPU required)
+    ├── run_demo.sh             end-to-end demo (no GPU required)
+    └── setup_third_party.sh    pinned BAGEL / Emu3.5 repos used by their adapters
 ```
 
 ---
@@ -51,7 +58,7 @@ Each line of `samples.jsonl` describes one task:
 |---|---|
 | `sample_id` | Four-digit unique id, used as the output filename |
 | `input.images[]` | Context images (dataset-relative paths + order) |
-| `input.text` | Generation instruction |
+| `input.text` | Short instruction describing the task (the paper's evaluation prompts are in `inference/prompts/`) |
 | `input.examples[]` | Few-shot demo pairs (may be empty) |
 | `output.target_image` | Ground-truth image path (for metrics) |
 | `subtask` | One of 11 fine-grained subtasks |
@@ -65,10 +72,14 @@ Each line of `samples.jsonl` describes one task:
 
 `inference/run_model.py` dispatches to model-specific adapters.
 Each adapter implements `MODEL_INFO`, `load(...)`, and `generate(state, inputs)`.
+Adapters for all nine models in the paper are included; see
+[`inference/README.md`](inference/README.md) for their environments and the
+exact commands that reproduce the paper's generations.
 
 ```bash
-# full run:
-python inference/run_model.py --model <your_model> --run-name my_run
+# full run with a paper model and its paper settings:
+python inference/run_model.py --model bagel --run-name bagel_paper \
+    --extra-kwargs "$(cat inference/configs/bagel.json)"
 
 # resume a partial run:
 python inference/run_model.py --model <your_model> --run-name my_run --skip-existing
@@ -91,9 +102,12 @@ def load(device_map="auto", **kwargs):
     # Load and return model state (called once).
 
 def generate(state, inputs: dict, sample_id: str = "", **kwargs):
-    # inputs["prompt"]   — generation instruction (str)
-    # inputs["contents"] — ordered list of str and PIL.Image:
-    #   [intro_text?, *example_images?, separator?, *test_images, instruction]
+    # inputs["prompt"]      — the task's prompt template (str)
+    # inputs["sample_text"] — the sample's task description (str | None)
+    # inputs["test_images"] — list[PIL.Image]
+    # inputs["examples"]    — list of {"input_images": [...], "output_images": [...]}
+    # inputs["contents"]    — all of the above as one ordered list of str and PIL.Image:
+    #   [intro_text?, *example_blocks?, separator?, *test_images, prompt, task_description?]
     # Return: (PIL.Image, extra_metadata_dict)
 ```
 
@@ -152,7 +166,8 @@ pip install torch torchvision transformers lpips "torchmetrics[image]" \
 ```
 
 See `requirements.txt`. For model-specific generation environments (CUDA,
-flash-attn, vLLM), set up a dedicated conda env per model.
+flash-attn, vLLM), use the per-model conda envs in `envs/` (see
+`inference/README.md`).
 
 ---
 

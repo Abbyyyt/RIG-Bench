@@ -1,0 +1,60 @@
+# BAGEL conda env (Python 3.10).
+#
+# BAGEL repo pins (third_party/BAGEL/requirements.txt + README §Quick Start):
+#   torch==2.5.1, torchvision==0.20.1, transformers==4.49.0
+#   flash_attn (the paper runs used 2.7.4.post1, prebuilt wheel, see below)
+#   Python 3.10
+#
+# After this env is created, finish the install manually:
+#
+#   conda env create -f envs/bagel.yml
+#   conda activate bagel
+#   # The repo's requirements.txt has flash_attn commented out — install
+#   # it separately so wheels match the pinned torch (2.5.1 + cu121):
+#   pip install \
+#     "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/\
+# flash_attn-2.7.4.post1+cu12torch2.5cxx11abiFALSE-cp310-cp310-linux_x86_64.whl"
+#   # Exact versions of every package: envs/pinned/bagel.txt
+#   # The model code is in third_party/BAGEL — added to sys.path by the
+#   # adapter at runtime; no `pip install -e .` needed.
+#
+# GPU: single H100 80GB suffices.
+
+name: bagel
+
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      # Pin cu124 index so the compiled-CUDA version matches system nvcc
+      # (cuda/12.4). Plain `torch==2.5.1` may resolve to a different cuXX
+      # wheel and break the flash_attn compile.
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      # ── pulled verbatim from third_party/BAGEL/requirements.txt ───────
+      - torch==2.5.1
+      - torchvision==0.20.1
+      - transformers==4.49.0
+      - tokenizers==0.21.0
+      - huggingface_hub==0.29.1
+      - safetensors==0.4.5
+      - accelerate>=0.34.0
+      - einops==0.8.1
+      - sentencepiece==0.1.99
+      - decord==0.6.0
+      - numpy==1.24.4
+      - opencv-python==4.7.0.72
+      - pyarrow==11.0.0
+      - scipy==1.10.1
+      - matplotlib==3.7.0
+      - bitsandbytes
+      - triton
+      # ── benchmark-script extras (ours) ───────────────────────────────
+      - pillow
+      - tqdm
+      # NOTE: flash_attn is intentionally NOT here — install
+      # AFTER conda env create with --no-build-isolation.

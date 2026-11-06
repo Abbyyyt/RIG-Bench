@@ -242,9 +242,12 @@ def resolve_sample_paths(
                 p = img.get("path") if isinstance(img, dict) else img
                 if p:
                     explicit_inputs.append(p)
-            if not sample.get("prompt"):
+            # inference/run_model.py always writes both fields (sample_text is
+            # null when the sample has no task description); only fill them
+            # for predictions produced by other tools.
+            if "prompt" not in sample:
                 sample["prompt"] = ds_entry.get("input", {}).get("text", "") or ""
-            if not sample.get("sample_text"):
+            if "sample_text" not in sample:
                 sample["sample_text"] = ds_entry.get("input", {}).get("text", "") or ""
             if not sample.get("subtask"):
                 sample["subtask"] = ds_entry.get("subtask", "")

@@ -34,7 +34,7 @@ Each line is a JSON object:
 | `main_family` | `str` | One of 4 task families (see below) |
 | `subtask` | `str` | One of 11 fine-grained subtasks (see below) |
 | `input.images[]` | `list` | Context images; each entry has `path` (dataset-relative) and `order` |
-| `input.text` | `str` | Generation instruction |
+| `input.text` | `str` | Short instruction describing the task. Generation in the paper uses the evaluation prompts in `inference/prompts/` (see `inference/README.md`) |
 | `input.examples[]` | `list` | Few-shot demo pairs; each has `input_images` and `output_images` (path lists) |
 | `output.target_image` | `str` | Dataset-relative path to the ground-truth image |
 

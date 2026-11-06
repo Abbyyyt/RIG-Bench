@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# downloaded / generated
+data/RIG-Bench/
+outputs/
+evaluation/output/
+evaluation/image_metric_runs/
+third_party/
+logs/

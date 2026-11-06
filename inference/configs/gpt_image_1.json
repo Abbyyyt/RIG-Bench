@@ -1,0 +1,6 @@
+{
+  "model_id": "gpt-image-1",
+  "quality": "low",
+  "size": "1024x1024",
+  "max_input_images": 3
+}

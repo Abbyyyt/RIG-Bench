@@ -1,0 +1,6 @@
+{
+  "num_inference_steps": 50,
+  "guidance_scale": 4.0,
+  "seed": 42,
+  "max_input_images": 3
+}

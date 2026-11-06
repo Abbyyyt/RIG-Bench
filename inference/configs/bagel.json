@@ -1,0 +1,13 @@
+{
+  "num_timesteps": 50,
+  "cfg_text_scale": 4.0,
+  "cfg_img_scale": 2.0,
+  "cfg_interval": [
+    0.0,
+    1.0
+  ],
+  "cfg_renorm_type": "text_channel",
+  "timestep_shift": 3.0,
+  "seed": 42,
+  "max_input_images": 3
+}

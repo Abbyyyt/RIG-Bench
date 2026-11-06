@@ -1,0 +1,60 @@
+# Emu3.5-Image vLLM-backed conda env (Python 3.12 + vllm 0.11.0).
+#
+# Why a separate env: vllm 0.11.0 pins torch 2.8.0 (+cu128) and needs a
+# patched vllm site-packages dir (third_party/Emu3.5/src/patch/apply.py).
+# Keeping it isolated avoids breaking the transformers-backend env.
+#
+# Per third_party/Emu3.5/README.md §"Installation (vLLM)":
+#   conda create -n emu3p5_vllm python=3.12 -y
+#   conda activate emu3p5_vllm
+#   pip install vllm==0.11.0
+#   pip install -r requirements/vllm.txt          # extras
+#   python src/patch/apply.py                      # patches vllm internals
+#   pip install flash_attn==2.8.3 --no-build-isolation
+#
+# Manual finish-up after `conda env create -f envs/emu3_5_image_vllm.yml`:
+#
+#   conda activate emu3_5_image_vllm
+#   # 1) apply the Emu3.5 vLLM patches (must run from the cloned repo):
+#   cd third_party/Emu3.5 && python src/patch/apply.py && cd -
+#   # 2) flash_attn — install prebuilt wheel matching torch 2.8 + cu12 + py3.12:
+#   pip install \
+#     "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/\
+# flash_attn-2.7.4.post1+cu12torch2.8cxx11abiFALSE-cp312-cp312-linux_x86_64.whl" \
+#     --no-build-isolation
+#
+# GPU: 2× H100 80GB (tensor_parallel_size=2). H100 driver supports
+# CUDA 12.8 runtime out of the box on recent driver versions.
+
+name: emu3_5_image_vllm
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      # vllm 0.11.0 brings its own torch 2.8.0+cu128 wheel — do NOT pin
+      # an --extra-index-url here. The vllm wheel itself selects the right
+      # cu wheel from PyPI's vllm 0.11.0 dependency spec.
+      - vllm==0.11.0
+      # Pin transformers in the narrow window that satisfies BOTH:
+      #   • Emu3.5 modeling code uses `is_torch_fx_available` (removed in
+      #     transformers 5.x — see modeling_emu3.py line 55).
+      #   • vllm 0.11.0 imports `AutoVideoProcessor` (added in transformers
+      #     ~4.49 — see vllm/transformers_utils/processor.py).
+      # 4.55.0 has both. (4.48.2 — the transformers-backend pin — does NOT,
+      # because vllm 0.11.0 fails on AutoVideoProcessor at that version.)
+      - transformers==4.55.0
+      # Repo-shipped extras for vllm path (third_party/Emu3.5/requirements/vllm.txt):
+      - tiktoken
+      - sentencepiece
+      - protobuf
+      - imageio==2.37.0
+      - omegaconf==2.3.0
+      - pillow
+      - numpy
+      - tqdm
+      - safetensors
+      # NOTE: flash_attn install separately AFTER env exists (see header).

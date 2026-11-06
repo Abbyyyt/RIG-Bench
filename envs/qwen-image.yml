@@ -1,0 +1,31 @@
+# Conda env for Qwen-Image-Edit-2509 (Qwen/Qwen-Image-Edit-2509) inference.
+#
+# Create:
+#   conda env create -f envs/qwen-image.yml
+#   conda env config vars set PYTHONNOUSERSITE=1 -n qwen-image
+#
+# Notes:
+# - diffusers MUST be from git head (PyPI lags behind Qwen-Image support).
+# - torch is from the default PyPI index, which ships CUDA 12.x wheels and
+#   matches a CUDA 12 toolchain. If your node has CUDA 11.x,
+#   replace the torch line with the matching --index-url from
+#   https://pytorch.org/get-started/.
+# - PYTHONNOUSERSITE=1 prevents user-site (~/.local/lib/python3.12) from
+#   shadowing env packages.
+name: qwen-image
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - torch
+      - torchvision
+      - transformers
+      - accelerate
+      - safetensors
+      - sentencepiece
+      - Pillow
+      - huggingface_hub
+      - hf_xet
+      - git+https://github.com/huggingface/diffusers

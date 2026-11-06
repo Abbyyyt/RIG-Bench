@@ -1,0 +1,47 @@
+# FLUX.2-dev env (Python 3.12).
+#
+# FLUX.2 needs `Flux2Pipeline` which lives in diffusers main / dev branches
+# (>= 0.36 likely; the model card example assumes a recent diffusers).
+# To be safe we install diffusers from git (main) at env-create time.
+#
+# 32B params in bf16 ≈ 64 GB weights. Single H100 80 GB MAY work for
+# inference but is tight after activations + multi-image VAE encode;
+# default plan is 2× H100 with device_map="balanced".
+#
+# Gated model — first time you `hf download black-forest-labs/FLUX.2-dev`
+# you'll get 401 unless your HF account has accepted the FLUX Non-Commercial
+# License at https://huggingface.co/black-forest-labs/FLUX.2-dev .
+
+name: flux2
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      # Pin torch + cu124 EXACTLY. `--extra-index-url` only ADDS a
+      # source; with `torch>=2.6.0` PyPI's latest (2.11+cu130) wins over
+      # the cu124 wheel. We need a hard pin AND the cu124 index. The
+      # flash_attn prebuilt wheel below targets torch 2.6 ABI specifically.
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - torch==2.6.0
+      - torchvision==0.21.0
+      # diffusers main has Flux2Pipeline; pin a known good tag once a
+      # release version is available and tested.
+      - git+https://github.com/huggingface/diffusers.git@main
+      - transformers>=4.49.0
+      - accelerate>=0.34.0
+      - sentencepiece
+      - protobuf
+      - safetensors
+      - pillow
+      - numpy
+      - tqdm
+      # NOTE: flash_attn — install AFTER env exists with prebuilt wheel
+      # matching torch+cu+py. Run:
+      #   pip install \
+      #     "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/\
+      # flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp312-cp312-linux_x86_64.whl" \
+      #     --no-build-isolation

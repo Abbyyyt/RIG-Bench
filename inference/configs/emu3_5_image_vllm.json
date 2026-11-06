@@ -1,0 +1,9 @@
+{
+  "classifier_free_guidance": 3.0,
+  "image_area": 1048576,
+  "max_new_tokens": 5120,
+  "seed": 42,
+  "max_input_images": 3,
+  "tensor_parallel_size": 2,
+  "gpu_memory_utilization": 0.7
+}
