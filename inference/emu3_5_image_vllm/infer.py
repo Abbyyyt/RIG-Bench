@@ -8,7 +8,7 @@ advertises ~4-5× end-to-end speedup with vLLM (third_party/Emu3.5/README,
 
 Why this matters: with the transformers backend the 34B model uses
 device_map="auto" which gives PIPELINE parallelism (only one of the 2
-H100s computes at a time → ~40% per-GPU util, very slow autoregressive).
+GPUs computes at a time → ~40% per-GPU util, very slow autoregressive).
 vLLM uses TENSOR parallelism — both GPUs compute every token.
 
 Setup:

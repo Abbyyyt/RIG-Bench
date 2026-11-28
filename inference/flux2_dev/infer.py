@@ -15,7 +15,7 @@ Verified flags from the HF model card (2026-04-29):
     use here. (If you OOM on the text encoder, switch to the remote
     encoder pattern from the model card.)
 
-Hardware: ≥2× H100 80GB recommended. 32B in bf16 ≈ 64 GB just for weights;
+Paper hardware: 2× H200 141GB. 32B in bf16 ≈ 64 GB just for weights;
 device_map="balanced" shards across all visible GPUs via accelerate.
 
 Adapter-level kwargs (set via --extra-kwargs):

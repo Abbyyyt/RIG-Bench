@@ -12,7 +12,7 @@ Usage
         --predictions full_runs/full_<run>/predictions.jsonl \\
         --output      full_runs/full_<run>/judge_scores.jsonl \\
         [--rubrics    rubrics.yaml]                  # default: same dir as script
-        [--n-runs     5]                             # judge calls per sample (default: 5)
+        [--n-runs     3]                             # judge calls per sample (default: 3)
         [--judge-model gemini-3.1-flash]             # default; or gemini-2.5-pro / gpt-4o
         [--workers    4]                             # concurrent samples
         [--skip-existing]                            # resume from partial output
@@ -619,7 +619,7 @@ def parse_args():
                    help="samples.jsonl used to look up input/context image paths when "
                         f"the predictions file omits them. Default: {DEFAULT_SAMPLES_FILE}")
     p.add_argument("--rubrics", default=str(DEFAULT_RUBRICS), help="rubrics.yaml path")
-    p.add_argument("--n-runs", type=int, default=5)
+    p.add_argument("--n-runs", type=int, default=3)
     p.add_argument("--judge-model", default="gemini-3.1-flash",
                    help="Judge model id (default: gemini-3.1-flash). "
                         "Examples: gemini-3.1-flash, gemini-2.5-pro, gpt-4o.")

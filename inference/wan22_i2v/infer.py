@@ -16,8 +16,8 @@ Adapter behavior:
   • Output: last frame as PIL.Image (output_type="video_last_frame")
   • Side artifact: full mp4 saved to <run_dir>/videos/<sample_id>.mp4
 
-Hardware: single H100 80GB. Pipeline uses `enable_model_cpu_offload()`
-to keep VRAM under control during 14B inference.
+Paper hardware: 2× H200 141GB. Pipeline supports CPU offload
+to reduce VRAM use during 14B inference.
 
 Adapter-level kwargs (set via --extra-kwargs):
     num_frames        : int.   default 81   (4n+1 typical Wan convention)
@@ -80,7 +80,7 @@ def load(
 ) -> Any:
     """Load WanImageToVideoPipeline from a diffusers-format checkpoint.
 
-    `device_map="balanced"` (default) shards across 2× H100. The 14B+14B dual
+    `device_map="balanced"` (default) shards across two GPUs. The 14B+14B dual
     transformer (high_noise + low_noise) does NOT fit on single H100 80GB
     even with `enable_model_cpu_offload` + VAE tiling — verified by OOM at
     720p+81fr, 480p+49fr and 480p+9fr.
@@ -88,8 +88,8 @@ def load(
     between high_noise and low_noise transformers WITHIN the denoising
     loop (controlled by `boundary_ratio`), so both must be reachable.
 
-    Set `device_map="cuda"` only if you genuinely have 2× H100 budget
-    elsewhere allocated and want to fall back to model_cpu_offload.
+    Set `device_map="cuda"` only if you need to fall back to model_cpu_offload
+    instead of the two-GPU balanced setup.
     """
     import torch
     from diffusers import WanImageToVideoPipeline, AutoencoderKLWan

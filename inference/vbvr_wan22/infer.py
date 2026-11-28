@@ -7,7 +7,7 @@ delegate to the Wan2.2-I2V adapter with a different model_repo.
 
 Per the model card: "VBVR-Wan2.2 is trained from Wan2.2-I2V-A14B without
 architectural modifications". Same single-image conditioning, same
-14B param count, same single-H100 hardware budget.
+14B param count, the same two-GPU setup used for Wan2.2 in the paper.
 
 Adapter-level kwargs are identical to wan22_i2v's — see
 [inference/wan22_i2v/infer.py](../wan22_i2v/infer.py).

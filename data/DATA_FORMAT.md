@@ -3,8 +3,9 @@
 Download the full dataset from Hugging Face:
 
 ```bash
-huggingface-cli download \
-    anonymous-submission-RIG-bench/RIG-Bench \
+python -m pip install -U huggingface_hub
+hf download \
+    Abbyyyt/RIG-Bench \
     --repo-type dataset \
     --local-dir data/RIG-Bench
 ```

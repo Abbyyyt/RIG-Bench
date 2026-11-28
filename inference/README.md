@@ -7,52 +7,41 @@ in the paper, the paper's prompts, and the exact generation settings.
 
 ## Prompts
 
-The model never sees the short `input.text` of `samples.jsonl`. It sees the
-evaluation prompt used in the paper:
-
-* `prompts/templates.json`: 36 prompt templates, one per source task (`prompt_id`);
-* `prompts/sample_prompts.jsonl`: for each `sample_id`, its `prompt_id` and its
-  original task description (`sample_text`, `null` for 806 samples).
-
-`run_model.py` gives each adapter the template, the task description, the test
-images and the demonstration pairs. Every adapter keeps the same order:
-demonstration pairs, then test images, then the template, then the task
-description. The open-model adapters put the text into a single string:
-`"<template>\n\nTask description:\n<sample_text>"` (the video adapters leave
-out the `Task description:` label). The Gemini adapter instead sends an
-interleaved list (`inputs["contents"]`). `metadata.jsonl` records `prompt_id`,
-`prompt` and `sample_text`, and `evaluation/llm_judge.py` passes them on to
-the judge.
+The runner uses the paper's 36 task-specific templates in
+[`prompts/templates.json`](prompts/templates.json) and sample descriptions in
+[`prompts/sample_prompts.jsonl`](prompts/sample_prompts.jsonl). All adapters
+receive the corresponding visual context, demonstrations, and task prompt.
 
 ## Models
 
 | Paper name | `--model` | Weights / API | Env (`envs/`) | GPUs used |
 |---|---|---|---|---|
-| BAGEL | `bagel` | `ByteDance-Seed/BAGEL-7B-MoT` | `bagel.yml` | 1x H100 80GB |
-| Emu3.5 | `emu3_5_image_vllm` | `BAAI/Emu3.5-Image`, `BAAI/Emu3.5-VisionTokenizer` | `emu3_5_image_vllm.yml` | 2x H100 80GB |
-| FLUX.2 | `flux2_dev` | `black-forest-labs/FLUX.2-dev` (gated) | `flux2.yml` | 2x H100 80GB |
-| Qwen-Image | `qwen_image` | `Qwen/Qwen-Image-Edit-2509` | `qwen-image.yml` | 1x H100 80GB |
-| Wan2.2-14B | `wan22_i2v` | `Wan-AI/Wan2.2-I2V-A14B-Diffusers` | `wan22.yml` | 2x H100 80GB |
-| VBVR-Wan2.2-14B | `vbvr_wan22` | `Video-Reason/VBVR-Wan2.2` | `wan22.yml` | 2x H100 80GB |
+| BAGEL | `bagel` | `ByteDance-Seed/BAGEL-7B-MoT` | `bagel.yml` | 1x H200 141GB |
+| Emu3.5 | `emu3_5_image_vllm` | `BAAI/Emu3.5-Image`, `BAAI/Emu3.5-VisionTokenizer` | `emu3_5_image_vllm.yml` | 2x H200 141GB |
+| FLUX.2 | `flux2_dev` | `black-forest-labs/FLUX.2-dev` (gated) | `flux2.yml` | 2x H200 141GB |
+| Qwen-Image | `qwen_image` | `Qwen/Qwen-Image-Edit-2509` | `qwen-image.yml` | 1x H200 141GB |
+| Wan2.2-14B | `wan22_i2v` | `Wan-AI/Wan2.2-I2V-A14B-Diffusers` | `wan22.yml` | 2x H200 141GB |
+| VBVR-Wan2.2-14B | `vbvr_wan22` | `Video-Reason/VBVR-Wan2.2` | `wan22.yml` | 2x H200 141GB |
 | GPT Image 1 | `gpt_image_1` | OpenAI API (`OPENAI_API_KEY`) | `pip install openai` | none |
 | Gemini 3 Pro Image | `gemini_image` | Gemini API (`GEMINI_API_KEY`) | `pip install google-genai` | none |
 | Gemini 3.1 Flash Image | `gemini_image` + `{"model_id": "gemini-3.1-flash-image-preview"}` | Gemini API | `pip install google-genai` | none |
 
-`dummy` returns a stamped placeholder image and is meant for testing the
-pipeline without a GPU.
-
 ### Setup
 
-```bash
-# one conda env per model family; each .yml lists its manual post-install steps
-conda env create -f envs/bagel.yml
+From the repository root, create and activate the environment for the model you want to run. Each `envs/*.yml` file lists any post-install steps in its header. For BAGEL:
 
-# BAGEL and Emu3.5 import their official repos (pinned commits)
+```bash
+conda env create -f envs/bagel.yml
+conda activate bagel
+```
+
+Complete the BAGEL post-install steps in [`envs/bagel.yml`](../envs/bagel.yml). BAGEL and Emu3.5 also require the official source repositories:
+
+```bash
 bash scripts/setup_third_party.sh
 ```
 
-`envs/pinned/<env>.txt` lists the exact package versions of each environment
-used for the paper runs (`pip install -r envs/pinned/<env>.txt`).
+`envs/pinned/<env>.txt` records the package versions used for the paper runs.
 
 Weights are fetched from the Hugging Face Hub (`HF_HOME` controls the cache).
 `BAGEL_MODEL_PATH` / `WAN22_MODEL_PATH` point the BAGEL / Wan adapters at a
@@ -71,21 +60,24 @@ The paper used these revisions (`hf download <repo> --revision <sha>`):
 
 ## Reproducing the paper's runs
 
-`configs/<adapter>.json` holds the exact `--extra-kwargs` of the published
-runs (seed 42). Repeated runs only change `seed` (43, 44).
+`configs/<adapter>.json` holds the `--extra-kwargs` for the open models and GPT Image 1 (seed 42 where applicable). The Gemini adapter uses its defaults for the paper runs. The paper reports one generation per sample.
 
 ```bash
-M=bagel   # any adapter from the table
+M=bagel   # or emu3_5_image_vllm, flux2_dev, qwen_image
 python inference/run_model.py --model $M --run-name ${M}_paper \
     --extra-kwargs "$(cat inference/configs/$M.json)"
 
-# The two video models take one start frame and skip the 368 Concept-based
-# samples (multi-image Bongard sets), i.e. 1,632 samples:
+# Video-model runs:
 python inference/run_model.py --model wan22_i2v --run-name wan22_paper \
     --exclude-main-family Concept-based \
     --extra-kwargs "$(cat inference/configs/wan22_i2v.json)"
+python inference/run_model.py --model vbvr_wan22 --run-name vbvr_wan22_paper \
+    --exclude-main-family Concept-based \
+    --extra-kwargs "$(cat inference/configs/vbvr_wan22.json)"
 
-# Gemini (adapter defaults are the paper settings):
+# API models (set OPENAI_API_KEY or GEMINI_API_KEY):
+python inference/run_model.py --model gpt_image_1 --run-name gpt_image_1_paper \
+    --extra-kwargs "$(cat inference/configs/gpt_image_1.json)"
 python inference/run_model.py --model gemini_image --run-name gemini3pro_paper
 python inference/run_model.py --model gemini_image --run-name gemini31flash_paper \
     --extra-kwargs '{"model_id": "gemini-3.1-flash-image-preview"}'
@@ -94,17 +86,5 @@ python inference/run_model.py --model gemini_image --run-name gemini31flash_pape
 Add `--shard-id $SLURM_ARRAY_TASK_ID --num-shards N` to split a run over a
 job array; `--skip-existing` resumes.
 
-### Settings that matter
-
-* **At most 3 input images** (`max_input_images: 3`) for BAGEL, Emu3.5,
-  FLUX.2 and GPT Image 1. Qwen-Image-Edit-2509 has the same cap by default.
-  The adapter keeps the last three images of the ordered list, so the test
-  inputs always survive and older demonstration images are dropped first.
-  The Gemini models receive every image.
-* **Video models** generate a 9-frame 480x832 clip from the first test image
-  and are scored on its last frame; the full clip is saved to
-  `outputs/<run>/videos/`.
-* **Emu3.5** uses `max_new_tokens: 5120` as in the paper. A few large inputs
-  make the model pick an image grid that needs more tokens than that. Those
-  samples then have no image and are recorded as errors (14 of 2,000 in the
-  paper run).
+Video adapters save their clips under `outputs/<run>/videos/` and return the
+final frame for image evaluation.

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# End-to-end demo for RIG-Bench evaluation.
+# Evaluation demo for an existing RIG-Bench generation run.
 #
 # Prerequisites:
 #   pip install -r requirements.txt
+#   python -m pip install -U huggingface_hub
 #   export GEMINI_API_KEY=<your key>   # required for step 3 (LLM judge)
 #
 # Step 1 (generation) must be run separately with your own model adapter.
@@ -19,7 +20,7 @@ RUN_NAME="${RUN_NAME:-my_run}"
 
 echo "=== Step 0: Download dataset ==="
 if [[ ! -f data/RIG-Bench/samples.jsonl ]]; then
-    huggingface-cli download anonymous-submission-RIG-bench/RIG-Bench \
+    hf download Abbyyyt/RIG-Bench \
         --repo-type dataset \
         --local-dir data/RIG-Bench
 else

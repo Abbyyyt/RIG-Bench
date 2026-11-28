@@ -487,14 +487,34 @@ def main() -> None:
     print(f"Targets in samples.jsonl : {len(targets)}")
     print(f"Generated images found    : {len(generated)}")
 
-    common_ids = sorted(set(targets) & set(generated))
+    # Score against the run's intended dataset, including samples for which
+    # generation failed. Respect the generation runner's task-family filters so
+    # unsupported video-model tasks are not reported as missing generations.
+    sample_ids = list(targets)
+    run_config_path = model_run_dir / "run_config.json"
+    if run_config_path.exists():
+        run_config = json.loads(run_config_path.read_text(encoding="utf-8"))
+        if run_config.get("filter_main_family"):
+            sample_ids = [sid for sid in sample_ids
+                          if targets[sid].get("main_family") == run_config["filter_main_family"]]
+        if run_config.get("filter_subtask"):
+            sample_ids = [sid for sid in sample_ids
+                          if targets[sid].get("subtask") == run_config["filter_subtask"]]
+        if run_config.get("exclude_main_family"):
+            sample_ids = [sid for sid in sample_ids
+                          if targets[sid].get("main_family") != run_config["exclude_main_family"]]
+        if run_config.get("num_shards", 1) > 1:
+            sample_ids = sample_ids[run_config["shard_id"]::run_config["num_shards"]]
+        if run_config.get("num_samples") is not None:
+            sample_ids = sample_ids[:run_config["num_samples"]]
     if args.filter_subtask:
-        common_ids = [sid for sid in common_ids if targets[sid].get("subtask") == args.filter_subtask]
+        sample_ids = [sid for sid in sample_ids if targets[sid].get("subtask") == args.filter_subtask]
     if args.filter_prompt_id:
-        common_ids = [sid for sid in common_ids if targets[sid].get("prompt_id") == args.filter_prompt_id]
+        sample_ids = [sid for sid in sample_ids if targets[sid].get("prompt_id") == args.filter_prompt_id]
     if args.limit:
-        common_ids = common_ids[: args.limit]
-    print(f"Samples to score          : {len(common_ids)}")
+        sample_ids = sample_ids[: args.limit]
+    sample_ids.sort()
+    print(f"Samples to score          : {len(sample_ids)}")
 
     # ── Output dirs ──────────────────────────────────────────────────────────
     out_dir = args.output_root / run_name
@@ -523,21 +543,23 @@ def main() -> None:
     )
 
     # ── Resume support ───────────────────────────────────────────────────────
-    done: set[str] = set()
-    mode = "w"
+    # Keep one completed record per eligible sample. Incomplete/missing samples
+    # are reevaluated, replacing their previous record instead of appending a
+    # duplicate that would inflate the summary on later runs.
+    completed: dict[str, dict] = {}
     if args.skip_existing and predictions_path.exists():
         with predictions_path.open(encoding="utf-8") as f:
             for line in f:
                 try:
                     r = json.loads(line)
-                    if r.get("status") == "ok":
-                        done.add(str(r["sample_id"]))
                 except json.JSONDecodeError:
                     continue
-        mode = "a"
-        print(f"Resuming — {len(done)} samples already done.")
+                sid = str(r.get("sample_id", ""))
+                if sid in sample_ids and r.get("status") == "ok":
+                    completed[sid] = r
+        print(f"Resuming — {len(completed)} samples already done.")
 
-    todo_ids = [sid for sid in common_ids if sid not in done]
+    todo_ids = [sid for sid in sample_ids if sid not in completed]
 
     # ── Per-sample metrics ───────────────────────────────────────────────────
     metric_bundle: Optional[MetricBundle] = None
@@ -546,31 +568,23 @@ def main() -> None:
         print("Pre-loading per-sample metric models (DINO / CLIP / LPIPS) ...")
         metric_bundle.warmup()
 
-    records: list[dict] = []
+    records: list[dict] = list(completed.values())
     pairs_by_group: dict = defaultdict(list)
+    for r in records:
+        gp = Path(r["generated_image_path"])
+        tp = Path(r["target_image_path"])
+        pair = (gp, tp)
+        pairs_by_group["__overall__"].append(pair)
+        pairs_by_group[("by_main_family", r.get("main_family") or "?")].append(pair)
+        pairs_by_group[("by_subtask", r.get("subtask") or "?")].append(pair)
 
-    # If we resumed, replay existing records into memory + pairs_by_group so
-    # FID at the end aggregates over the full set.
-    if done and predictions_path.exists():
-        with predictions_path.open(encoding="utf-8") as f:
-            for line in f:
-                try:
-                    r = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                records.append(r)
-                if r.get("status") == "ok":
-                    gp = Path(r["generated_image_path"])
-                    tp = Path(r["target_image_path"])
-                    pair = (gp, tp)
-                    pairs_by_group["__overall__"].append(pair)
-                    pairs_by_group[("by_main_family", r.get("main_family") or "?")].append(pair)
-                    pairs_by_group[("by_subtask", r.get("subtask") or "?")].append(pair)
-
+    mode = "w"
     with predictions_path.open(mode, encoding="utf-8") as f:
+        for r in records:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
         for i, sid in enumerate(todo_ids, start=1):
             tinfo = targets[sid]
-            gen_path = generated[sid]
+            gen_path = generated.get(sid)
             target_path = Path(tinfo["target_image_path"]) if tinfo.get("target_image_path") else None
 
             rec: dict = {
@@ -580,7 +594,7 @@ def main() -> None:
                 "subtask": tinfo.get("subtask"),
                 "prompt_id": tinfo.get("prompt_id"),
                 "task_dataset": tinfo.get("task_dataset"),
-                "generated_image_path": str(gen_path),
+                "generated_image_path": str(gen_path) if gen_path else None,
                 "target_image_path": str(target_path) if target_path else None,
                 "metrics": {"dino": None, "clip_i": None, "lpips": None},
                 "status": "pending",
@@ -588,7 +602,7 @@ def main() -> None:
                 "created_at": datetime.now().isoformat(),
             }
 
-            if not gen_path.exists():
+            if gen_path is None or not gen_path.exists():
                 rec["status"] = "missing_gen"
             elif target_path is None or not target_path.exists():
                 rec["status"] = "missing_target"

@@ -1,6 +1,6 @@
 # Evaluation pipeline (LLM judge + classical metrics).
 # For per-model generation, set up a dedicated conda env per model
-# (CUDA / flash-attn / vLLM versions vary by model — see README "Environment").
+# (CUDA / flash-attn / vLLM versions vary by model — see inference/README.md).
 
 torch
 torchvision
