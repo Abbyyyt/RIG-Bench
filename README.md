@@ -1,13 +1,15 @@
 # Thinking in Pictures: A Systematic Benchmark for Reasoning-driven Image Generation
+### [Paper (PDF)](https://openreview.net/pdf?id=N0bv4quGJQ) | [Dataset](https://huggingface.co/datasets/Abbyyyt/RIG-Bench)
 
 **[Yutong Liu](https://abbyyyt.github.io/)**<sup>1,2,&#42;</sup> · **[Nan Huang](https://nnanhuang.github.io/)**<sup>1,&#42;</sup> · **[Xu Cao](https://www.irohxucao.com/)**<sup>1,†</sup> · **[James M. Rehg](https://rehg.org/)**<sup>1,†</sup><br>
+
 <sup>1</sup>University of Illinois Urbana-Champaign · <sup>2</sup>New York University<br>
-<sup>&#42;</sup>Equal contribution<br>
+<sup>&#42;</sup>Equal contribution †Correspondence <br>
 **NeurIPS 2026 E&D Track**
 
-**A benchmark for reasoning-driven image generation.** Given visual context and an instruction, a model must infer the underlying rule and generate an answer image. A plausible-looking image is not enough: the generated image must satisfy the visual reasoning task.
+A benchmark for reasoning-driven image generation. Given visual context and an instruction, a model must infer the underlying rule and generate an answer image. A plausible-looking image is not enough: the generated image must satisfy the visual reasoning task.
 
-[Paper (PDF)](https://openreview.net/pdf?id=N0bv4quGJQ) · [Dataset](https://huggingface.co/datasets/Abbyyyt/RIG-Bench)
+
 
 ![Examples from the four RIG-Bench task families](assets/data_overview.png)
 
@@ -83,14 +85,13 @@ Open-model generations in the paper used NVIDIA H200 GPUs (141 GB HBM3e).
 
 ## Citation
 
-If you use RIG-Bench, please cite the paper:
+If you find RIG-Bench helpful, please consider citing the following paper:
 
 ```bibtex
 @inproceedings{liu2026thinkinginpictures,
   title     = {Thinking in Pictures: A Systematic Benchmark for Reasoning-driven Image Generation},
   author    = {Yutong Liu and Nan Huang and Xu Cao and James M. Rehg},
-  booktitle = {Advances in Neural Information Processing Systems},
-  year      = {2026},
-  url       = {https://openreview.net/forum?id=N0bv4quGJQ}
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2026}
 }
 ```
